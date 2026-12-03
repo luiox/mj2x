@@ -14,7 +14,7 @@
    * - 项
      - 值
    * - 对标术语
-     - jvmtp ``obfuscation.calls.*``\ ；业界通称 call indirection / import table obfuscation
+     - jvmtp ``obfuscation.calls.*``\ ；业界通称 call indirection
    * - 作用层
      - RegIR pass（置标记）→ 发射端（建表）→ 运行时（解析）
    * - 开关
@@ -24,10 +24,10 @@
    * - 默认
      - 关
 
-防什么
+作用于什么
 ----------
 
-调用图是逆向的主干信息：``A.f()``\ 调了 ``String.concat``\ 和 ``Math.max``，靠扫调用点的字符串引用就能建出来。即使方法体全部 native，调用边的身份仍然留在 native 产物里。
+调用图是还原程序结构的主干信息：``A.f()``\ 调了 ``String.concat``\ 和 ``Math.max``，靠扫调用点的字符串引用就能建出来。即使方法体全部 native，调用边的身份仍然留在 native 产物里。
 
 间接化之后，所有外部调用都指向同一个 ``mj2x_regc_dispatch_i32``\ 之类的符号，差异只在整数索引上，要还原调用边必须先解析索引到站点表条目的映射。
 
@@ -131,11 +131,11 @@ invokeKind
 
 热路径开销可观，这是它不被 ``--regc-obfuscate``\ 联动、必须显式开启的原因。
 
-已知绕过面
+已知局限
 ------------
 
 - **站点表本身是可读的**\ ：表里的 owner/name/desc 字符串仍能被 ``strings`` 扫到。这一项的收益在于**\ 调用点不再自带身份**\ ，静态分析须先解析 index 才能还原调用边，不是让字符串消失。要连字符串一起隐藏，是另一项（字符串 at-rest 加密）的事。
-- **动态 trace / JNI hook**\ ：运行时 jmethodID 就在条目里。防的是静态。
+- **动态 trace / JNI hook**\ ：运行时 jmethodID 就在条目里。作用面是静态产物。
 - **单态调用点**\ ：若某索引全程只被用到一次，调用边仍可唯一确定。
 
 与其他技术的关系

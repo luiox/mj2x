@@ -1,6 +1,6 @@
 # mj2x：Bytecode to Native Compiler
 
-把 Java 字节码(`.class` / `.jar`)翻译为 C 源码,并将原方法标记为 `native`。通过 JNI 实现 Java 运行时互操作。定位为代码混淆 / 硬化工具链,自 morpher 字节码工具平台拆出的独立仓(拆仓来历见 [MIGRATION.md](MIGRATION.md))。
+把 Java 字节码(`.class` / `.jar`)按方法转译为 C 源码并编译为 native 库,原方法标记为 `native`,经 JNI 与 Java 运行时互操作。定位为半 AOT 编译器:被翻译的方法在构建期完成 native 化,其余代码保持 JVM 执行。
 
 参考项目:[masxinlingvonta](https://github.com/superblaabeere27/masxinlingvonta)(Java → LLVM IR,单后端)。
 
@@ -9,8 +9,8 @@
 | 后端 | 定位 | 输出风格 |
 |---|---|---|
 | **StackC** | 广覆盖正确性基线 | `union jvalue stack[]` + `sp` 操作(stack-style) |
-| **RegC** | 高性能 native 生成器（默认零混淆；`--regc-obfuscate` 显式开启混淆，`--regc-*` 增强档见 [doc/user-guide.rst](doc/user-guide.rst)） | 虚拟寄存器 + block label,无栈锚点(默认走 JNI 调用保 JVM 栈帧语义,`--regc-direct-calls` 可开启直调) |
-| **VMC4** | VM 虚拟化(保护导向,性能非关键) | 表驱动解释器,编译期随机化 + 执行期 dispatch drift(`--vmc4-drift`) |
+| **RegC** | 高性能 native 生成器（默认不启用编译期变换；`--regc-obfuscate` 显式开启，`--regc-*` 增强档见 [doc/user-guide.rst](doc/user-guide.rst)） | 虚拟寄存器 + block label,无栈锚点(默认走 JNI 调用保 JVM 栈帧语义,`--regc-direct-calls` 可开启直调) |
+| **VMC4** | VM 虚拟化(变换导向,性能非关键) | 表驱动解释器,编译期随机化 + 执行期 dispatch drift(`--vmc4-drift`) |
 
 ## 用户自定义 intrinsic（#818）
 
@@ -25,9 +25,9 @@
 - `mj2x-core/src/mj2x/backend/`：StackCBackend / RegCBackend / Vmc4Backend / LlvmIrBackend(标量子集,默认开启;`with_mj2x_llvm=n` 可关闭)
 - `mj2x-core/src/mj2x/preprocessor/`：可插拔预处理器(LDC / invokedynamic / multianewarray / MarkAll / NativeAnnotation)
 - `mj2x-annotations/`：用户可引入的 `@mj2x.Native` 注解源码
-- `mj2x-rt/`：C 运行时(regc/vmc4 生成工程内嵌源,含 safe-env、rt_protect 反侦测)
+- `mj2x-rt/`：C 运行时(regc/vmc4 生成工程内嵌源,含 safe-env、rt_protect 的调试器 / JVMTI agent 存在性检测及命中处置)
 - `unittest/`：单元测试 + E2E(backend / cli / codegen / core)
-- `benchmark/`：性能基准(jvm-obf-tester 13-probe vs os30,JNIC 对比)
+- `benchmark/`：转换率与性能基准(jvm-obf-tester 13-probe vs os30 的转换率与性能对比,JNIC 作对照)
 
 ## 构建
 
@@ -73,11 +73,10 @@ mj2x-cli --lang en_US --help
 - [doc/config-file.rst](doc/config-file.rst)：JSON 配置文件
 - [doc/compile-system.rst](doc/compile-system.rst)：编译系统(pipe / xmake / cmake)技术说明
 
-### 混淆与保护
+### 编译期变换
 
-- **[doc/techniques.rst](doc/techniques.rst)**：技术一览（每项技术叫什么、防什么、机制、代价、开关、状态）
-  - [保护技术总览](doc/techniques/protection-overview.rst)：威胁模型、开关联动规则、pass 组合纪律、后端覆盖面
-- 产物 DLL 加壳（sepacker 扩展）需求文档在 morpher 主仓 `doc_ai/dll_packer_requirements.md`（跨仓,未随拆迁移）
+- **[doc/techniques.rst](doc/techniques.rst)**：技术一览（每项技术叫什么、作用于什么、机制、代价、开关、状态）
+  - [变换技术总览](doc/techniques/protection-overview.rst)：适配边界与代价、开关联动规则、pass 组合纪律、后端覆盖面
 
 ### 架构与设计
 

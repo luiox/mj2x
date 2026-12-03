@@ -12,7 +12,7 @@
 本仓现状
 ----------
 
-mj2x 的 intrinsic 识别面是**\ 保护导向的窄场景**\ ，不是完整 JDK 对象模型（登记表在 ``mj2x-core/src/mj2x/backend/regc/regc_intrinsic_registry.cpp``\ 的 ``kEntries``\ ，条目数以该表为准）：
+mj2x 的 intrinsic 识别面是**\ 按消费方需求登记的窄面**\ ，不是完整 JDK 对象模型（登记表在 ``mj2x-core/src/mj2x/backend/regc/regc_intrinsic_registry.cpp``\ 的 ``kEntries``\ ，条目数以该表为准）：
 
 - ``java.lang.Math``\ 纯函数面：``abs`` / ``min`` / ``max`` / ``sin`` / ``cos`` / ``tan`` / ``sqrt`` / ``pow`` / ``floor`` / ``ceil`` / ``round`` / ``random``\ 等直调 mj2x-rt runtime 符号
 - ``Integer.parseInt(String)``\ （含字符串字面量参数）

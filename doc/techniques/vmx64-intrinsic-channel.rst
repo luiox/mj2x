@@ -5,7 +5,7 @@ vmx64 intrinsic 双层通道
 
 状态：设计定稿（未落地，动工时以本文为契约）
 
-vmx64 目前没有 intrinsic 通道：``--backend vmx64``\ 只收纯算术静态方法，产物自包含、不在 VM 循环内外呼 C。本文定稿它接 ``kEntries``\ 注册表的通道设计：按能否内联成纯 ALU 序列分两层：Tier A 发射期内联与 Tier B 加密站点间接。前者零符号零调用，后者复用 :ref:`vm-site-table-encryption`\ 的站点表加密机制。RegC 的直调符号形态在 vmx64 里不能照抄，原因见本文 防什么一节。
+vmx64 目前没有 intrinsic 通道：``--backend vmx64``\ 只收纯算术静态方法，产物自包含、不在 VM 循环内外呼 C。本文定稿它接 ``kEntries``\ 注册表的通道设计：按能否内联成纯 ALU 序列分两层：Tier A 发射期内联与 Tier B 加密站点间接。前者零符号零调用，后者复用 :ref:`vm-site-table-encryption`\ 的站点表加密机制。RegC 的直调符号形态在 vmx64 里不能照抄，原因见本文 作用于什么一节。
 
 .. list-table::
    :header-rows: 1
@@ -24,15 +24,15 @@ vmx64 目前没有 intrinsic 通道：``--backend vmx64``\ 只收纯算术静态
    * - 注册表单源
      - ``kEntries``\ （``regc_intrinsic_registry.cpp``\ ）；vmx64 派生消费同一投影，与 LLVM 的派生模式相同，零改权威表
 
-防什么
+作用于什么
 ---------
 
-vmx64 的保护前提是 opcode 匿名：handler 语义藏在 dispatch 之后，静态分析看到的是一段无名字的指令块＋一张加密站点表。intrinsic 通道若按 RegC 的直调形态接入，会从两个方向破坏这个前提：
+vmx64 的还原难度前提是 opcode 匿名：handler 语义藏在 dispatch 之后，静态分析看到的是一段无名字的指令块＋一张加密站点表。intrinsic 通道若按 RegC 的直调形态接入，会从两个方向破坏这个前提：
 
 #. **调用目标聚类**\ ：release DLL 里内部相对 call 不露符号名，但哪些 handler 调用同一目标是公开信息。``Math.sin``\ 的 helper 只有一个，全部 sin 站点都指向它，分析者按调用目标给 handler 分簇，每个簇就是一个 opcode 等价类，VM 化的语义隐藏被逐簇还原。
-#. **符号指纹叠加**\ ：RegC 侧已有同样的面：Linux 产物未开 ``-fvisibility=hidden``\ 时 ``mj2x_math_*``\ 全进 ``.dynsym``\ ，``nm -D``\ 可读出 intrinsic 家族面（固定符号集，与被保护方法身份无关，但暴露用了哪些）。vmx64 若直调同一批符号，指纹面叠加进产物。
+#. **符号指纹叠加**\ ：RegC 侧已有同样的面：Linux 产物未开 ``-fvisibility=hidden``\ 时 ``mj2x_math_*``\ 全进 ``.dynsym``\ ，``nm -D``\ 可读出 intrinsic 家族面（固定符号集，与被转译方法身份无关，但暴露用了哪些）。vmx64 若直调同一批符号，指纹面叠加进产物。
 
-RegC 不在乎这两条，因为它的保护不在 opcode 层：方法入口本就是哈希名＋ ``RegisterNatives``\ 绑定，符号面与被保护方法身份无关。vmx64 不同，它的保护前提正是 opcode 匿名，所以 intrinsic 通道必须把方法身份也藏进站点表机制里，这正是本设计比直调复杂的全部理由。
+RegC 不在乎这两条，因为它的还原难度不在 opcode 层：方法入口本就是哈希名＋ ``RegisterNatives``\ 绑定，符号面与被转译方法身份无关。vmx64 不同，它的还原难度前提正是 opcode 匿名，所以 intrinsic 通道必须把方法身份也藏进站点表机制里，这正是本设计比直调复杂的全部理由。
 
 现状约束
 -----------

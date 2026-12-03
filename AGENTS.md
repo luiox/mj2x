@@ -1,8 +1,6 @@
 # AGENTS.md
 
-mj2x 是独立的 Java 字节码到 native 编译器仓：把 `.class`/`.jar` 翻译为 C/C++/LLVM IR 并将原方法标记 `native`，经 JNI 保持 Java 运行时互操作。自 morpher monorepo 拆出（拆仓来历与 vendor 清单见 [MIGRATION.md](MIGRATION.md)）。
-
-**仓库私有，不开源**（所有者决定）：商业保护产品线，建仓必须 `--private`；不得公开、不得加公开镜像 remote；对外只走产品发布物。
+mj2x 是独立的 Java 字节码到 native 编译器仓，定位为半 AOT 编译器：把 `.class`/`.jar` 翻译为 C/C++/LLVM IR 并将原方法标记 `native`，经 JNI 保持 Java 运行时互操作；被翻译的方法在构建期完成 native 化，其余代码保持 JVM 执行。
 
 ## 命令
 
@@ -94,7 +92,7 @@ doxygen Doxyfile                                         # 微观层（只吃 *.
 
 ## 发版
 
-版本号继承 morpher 产品线 v2.x，首个版本 `2.3`，单源是 `xmake.lua` 的 `set_version`，发版 tag 与其同值（`v2.3` …）。
+版本号沿用 v2.x 序列，首个版本 `2.3`，单源是 `xmake.lua` 的 `set_version`，发版 tag 与其同值（`v2.3` …）。
 
 1. 确认 main 分支 CI 通过（linux + windows 两门），改 `set_version("X.Y.Z")` 提交合入；
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`；

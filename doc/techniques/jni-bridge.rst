@@ -12,7 +12,7 @@ JNI 桥接层
 本仓现状
 ----------
 
-mj2x 生成的 native 代码不直接散调 JNI 函数表，而是经 mj2x-rt 的 per-callsite 帮手面：``jfieldID`` / ``jmethodID``\ 缓存查找、``jvalue``\ 参数打包、pending 异常检查收敛在帮手里（StackC 的检查密度由 ``--stackc-exception-check`` ``full|lite``\ 控制）；字符串常量经运行时字符串池去重复用；引用纪律（global ref 缓存、local ref 不跨调用持有）由 crt 与各后端发射器共同遵守。运行时分发面见 ``mj2x-rt/src/``\ ；JNI 边界上的保护见 :ref:`jni-table-protection`\ 与 :ref:`native-direct-call`\ （消除边界）。
+mj2x 生成的 native 代码不直接散调 JNI 函数表，而是经 mj2x-rt 的 per-callsite 帮手面：``jfieldID`` / ``jmethodID``\ 缓存查找、``jvalue``\ 参数打包、pending 异常检查收敛在帮手里（StackC 的检查密度由 ``--stackc-exception-check`` ``full|lite``\ 控制）；字符串常量经运行时字符串池去重复用；引用纪律（global ref 缓存、local ref 不跨调用持有）由 crt 与各后端发射器共同遵守。运行时分发面见 ``mj2x-rt/src/``\ ；JNI 边界上的函数表快照机制（safe-env）见 :ref:`jni-table-protection`\ ，边界消除见 :ref:`native-direct-call`\ 。
 
 问题
 ------

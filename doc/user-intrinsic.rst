@@ -5,7 +5,7 @@
 
 状态：定稿
 
-三个后端（StackC / RegC / VMC4）统一支持把任意 Java **静态调用点**\ 降级为对用户提供的 native symbol 的直接调用，替代通用 JNI 派发。适合把热点函数、加解密原语、反调试检查等换成用户自己的 C 实现，且不需要改 Java 源码。
+三个后端（StackC / RegC / VMC4）统一支持把任意 Java **静态调用点**\ 降级为对用户提供的 native symbol 的直接调用，替代通用 JNI 派发。适合把热点函数、加解密原语、运行时检查等换成用户自己的 C 实现，且不需要改 Java 源码。
 
 **instance 扩面（passReceiver）**\ ：声明 ``passReceiver: true``\ 的条目还可以匹配 instance 调用点（INVOKEVIRTUAL / INVOKESPECIAL / INVOKEINTERFACE），把 receiver 作为参数传给用户 C 函数。
 
