@@ -31,7 +31,7 @@ mj2x-cli --lang en_US --help
 
 ## 文档
 
-设计规格层（rst，Sphinx 构建，引用面由 `doc/check_refs.py` 检查。
+设计规格层（rst，Sphinx 构建，引用面由 `doc/check_refs.py` 检查），入口见 [doc/index.rst](doc/index.rst)。
 
 
 
