@@ -1,30 +1,6 @@
 # mj2x 路线图
 
-> mj2x 是 bytecode -> native 半 AOT 编译工具线。它的主线不是把 Java 全量 AOT,而是把选定方法/类的语义迁到 native,减少字节码和 JNI 可还原锚点。当前迭代:**v2.2（可用化）**,依据 issue #787 §3;施工计划见 [dev_plan.md](../dev_plan.md)。
-
----
-
-## 1. 定位
-
-mj2x 的变换面结论必须和 mjdbg 观察报告形成闭环验证:
-
-```text
-选择 Java 方法/类
-  -> 转译为 native / translated sample
-  -> mjdbg 观察 trace 和 native/JNI 输出面
-  -> weakness report
-  -> mj2x 调整后端、runtime、intrinsic 或变换 pass
-```
-
-三后端并行存在:
-
-- **StackC**:广覆盖、正确性优先,适合作为可运行的通用后端和回归基线。
-- **RegC**:变换导向,目标是消除 stack-style 锚点,降低产物可还原度。
-- **VMC4**:VM 虚拟化(变换导向,性能非关键),编译期随机化 + 执行期 dispatch drift;v2.2 已完成可用版(对象/字段/数组/调用/异常/intrinsic 全覆盖,真实 jar 转化率 100%)。
-
----
-
-## 2. 能力路线图
+> mj2x 是 bytecode -> native 半 AOT 编译工具线。它的主线不是把 Java 全量 AOT,而是把选定方法/类的语义迁到 native,减少字节码和 JNI 可还原锚点。
 
 | 能力 | 目标 | 当前方向 / 状态 |
 |---|---|---|
@@ -54,50 +30,3 @@ mj2x 的变换面结论必须和 mjdbg 观察报告形成闭环验证:
 | 变换族 | MBA/CFF/opaque/立即数隐藏/调用间接化/computed jumps/POD struct/作用域收窄 | **已完成**（`--regc-obfuscate` + `--regc-*` 增强档 + `--obf-scope-include/exclude`,见 `doc/user-guide.rst` §4.0.1） |
 | 配置系统 | 参数注册表单源 + 全量参数配置化 + JSON Schema 导出 | **前两阶段已完成**（单源 ParamDef 表驱动 CLI/config/help/schema + preset 档 + 生效配置回显）;GUI 工具待做（见 dev_plan D） |
 | Release packaging | CLI、runtime、注解包、样本和验证脚本 | v2.1 已纳入发布矩阵;v2.2 持续 |
-
----
-
-## 3. v2.2 优先级（issue #787）
-
-已完成:VMC4 可用版（转化率 100%）、检测面、异常语义精确化（指令序号区间判定）、RegC 性能（intrinsic 补全 / 异常检查稀疏化 / resolved dispatch 双槽缓存 / 发射器模板化 / SSA 内联 / System.arraycopy intrinsic）。
-
-进行中/待做:
-
-1. **mjdbg 侧 JNI-hook 分析工具**（#756）:safe-env（#748）需要常设的 hook 分析对照才能成为可回归的 E2E 指标。
-2. **VMC4 升级档**（#762）:period 语义变义,待 mjdbg 闭环验证后实施。
-
----
-
-## 4. 不做的事
-
-- 不做全 AOT;反射、动态代理、类加载、Instrumentation 等场景默认不承诺。
-- 不把 StackC 宣称为低还原度产物;它是正确性和覆盖率基线。
-- 不在 mjdbg 还没有报告前宣称还原难度已经提高。
-- VMC4 性能优化（v2.3+,可用版已交付但性能非目标）。
-- ldc Handle/MethodType 常量**已真实支持**（findXxx 描述符展开 + 栈形校验器单测 + exec E2E 覆盖）;其余不支持场景维持显式拒绝承诺（fail-closed 保字节码 + 可观测日志）,不走静默降级。
-
----
-
-## 5. 共享契约
-
-| 契约 | 消费者 | 规则 |
-|---|---|---|
-| translated sample format | mjdbg、validation | 每个样本必须写期望 trace 输出 |
-| runtime ABI | mj2x、mjdbg native trace | helper/ABI 改动需单测和版本说明 |
-| trace expectation | mjdbg | 隐藏或随机化可观察信号前先协调 |
-| libjbytecode usage | mbase | 公共 helper 需协调,直接使用底层 API 可以局部推进 |
-| build options | build/global | 不静默引入 LLVM、Qt、额外 native toolchain 作为默认依赖 |
-
----
-
-## 6. 验证
-
-```powershell
-xmake f --with_tests=y -y
-xmake build mj2x_unittest
-xmake run mj2x_unittest --gtest_brief=1
-xmake build mj2x_integration_test
-xmake run mj2x_integration_test --gtest_brief=1
-```
-
-native 相关 PR 必须记录 OS、JDK、C 编译器、是否运行生成产物、是否产出 mjdbg observation/weakness report。

@@ -79,3 +79,13 @@ xmake 配置稳定性
 - 现象：``xmake f -P <子项目目录>``\ （如 native_project）会破坏 root 配置，之后 ``xmake build mj2x-cli``\ 报 ``invalid argument: mj2x-cli``\ （target 列表失效）。
 - 规避：脚本/文档统一用 ``xmake f -c ...``\ 重置后再构建；benchmark 脚本内部已按此处理（``-P``\ 显式指定 + 每次 ``-c``\ 重置）。
 - 本机注意：``xmake -P <repo> build <target>``\ 形态偶发解析失败，直接以仓库为工作目录运行 ``xmake build <target>``\ 更可靠。
+
+.. _regc-test-strategy-regression-discipline:
+
+全量回归纪律
+------------
+
+- 长期保留的回归检查,测试清理不得顺手删除:round-trip 字节保真对照检查、maxs/SMT 与 javac 对照检查。
+- 性能数据必须先做覆盖率审计。
+- llvm sample E2E 外呼 ``mj2x-cli.exe``\ ,验证前须确认 CLI 已重建（``xmake build mj2x-cli``\ ）,否则跑的是旧发射器（#894 教训）。
+- unittest/integration 的 skip 数含环境性 skip（本机无 clang/zig 时 LLVM 列 exec 编译与性能检查整列跳过）,跨机对数时 skip 差异属环境差异,不构成回归判据,对数只看 passed/failed。
