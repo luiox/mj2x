@@ -18,7 +18,7 @@ mj2x JSON config（配置系统）
 
    {
      "input": "app.jar",
-     "output": "app_protected.jar",
+     "output": "app_native.jar",
      "backend": "regc",
      "regc_obfuscate": true,
      "regc_hide_constants": true,
@@ -223,21 +223,21 @@ preset（默认配置档）
      - 定位
      - 内容
    * - ``none``
-     - 零混淆，最快路径（**默认**\ ）
+     - 零变换，最快路径（**默认**\ ）
      - 与不加 ``--preset``\ 完全一致
    * - ``perf``
-     - 性能优先，零混淆
+     - 性能优先，零变换
      - ``regc_direct_calls``\ 开、``regc_no_inline``\ 关（保留内联）、 ``regc_safe_env``\ 关、``native_opt_level`` = ``3``\ 、 ``regc_comment_level`` = ``none``
    * - ``balanced``
-     - 常规保护，代价可控
+     - 常规变换强度，代价可控
      - ``regc_obfuscate``\ 开 + ``regc_cff_state_encrypt``\ （编译期随机化，零运行时代价）+ ``strings_encrypt``
    * - ``max``
-     - 最强，代价不设限
+     - 变换强度最高，代价不设限
      - 基础三项 + ``regc_mba_deep`` / ``regc_opaque_zero`` / ``regc_cff_state_encrypt`` / ``regc_cff_dead=3`` + 两项重型（``regc_hide_constants`` / ``regc_indirect_calls``\ ）+ ``strings_encrypt`` + ``runtime_protection=fake``
 
 preset 不是第四套配置语法，它就是**内置的 JSON 对象**\ ，键名与配置文件完全相同，走同一套 ``parseJson``\ 校验。档位只列"与默认值不同"的键，是建议值不是硬编码全量：在 preset 之上仍可用配置文件或 CLI 逐项改。
 
-``perf``\ 档的主要收益来自直调：实测（jvm-obf-tester，7 次取中位数）把 Inheritance probe 从 12.858ms 降到 2.542ms（5.06x），合计追平未混淆的 JVM 基线。代价是栈观察语义失真（直调不产生 JVM 栈帧），故只在明确性能优先的档位里开。
+``perf``\ 档的主要收益来自直调：实测（jvm-obf-tester，7 次取中位数）把 Inheritance probe 从 12.858ms 降到 2.542ms（5.06x），合计追平纯 JVM 基线。代价是栈观察语义失真（直调不产生 JVM 栈帧），故只在明确性能优先的档位里开。
 
 .. _config-file-dump:
 

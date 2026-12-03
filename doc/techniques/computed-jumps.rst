@@ -14,7 +14,7 @@ CFF 把控制流打散成 dispatcher，但 dispatcher 的 case key 仍是字面�
    * - 项
      - 值
    * - 对标术语
-     - jvmtp ``obfuscation.jumps``\ ；业界通称 computed jump / jump table obfuscation
+     - jvmtp ``obfuscation.jumps``\ ；业界通称 computed jump
    * - 作用层
      - 发射端（RegC 的 switch terminator 发射路径）
    * - 开关
@@ -24,7 +24,7 @@ CFF 把控制流打散成 dispatcher，但 dispatcher 的 case key 仍是字面�
    * - 默认
      - 关（不联动 ``--regc-obfuscate``\ ）
 
-防什么
+作用于什么
 ----------
 
 调用目标间接化（:ref:`call-indirection`\ ）打散的是**\ 调用边**\ ，但函数内部的**\ 跳转边**\ 仍是字面量：``goto L3``\ 、``switch (v) { case 2: ... }``\ 的目标在产物里一目了然。
@@ -76,14 +76,14 @@ edge copies 必须跟着目标走
 
 **表扫描本身便宜，成本几乎全在密钥派生。**\ 每分派调一次 ``mj2x_regc_const_key``\ 实测让 ControlFlow 慢 70%；改成 static 局部量只派生一次后降到 27%。
 
-属混淆增益而非性能项，默认关。
+属还原难度增益而非性能项，默认关。
 
 一个设计取舍
 --------------
 
 拿不到 TU 头部注册表时（key 表无处安放）**\ 退回字面量 case，不整方法 fail-closed**\ 。本项是锦上添花的增益，不该让方法编译不了。
 
-已知绕过面
+已知局限
 ------------
 
 - **表本身是可读的**\ ：key 与目标都在数据段里，静态拿到表 + 拿到派生密钥即可还原映射。本项提高的是读跳转指令即得控制流的成本，不是让它不可能。

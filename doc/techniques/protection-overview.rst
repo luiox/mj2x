@@ -1,24 +1,24 @@
 .. _protection-overview:
 
-保护技术总览
+变换技术总览
 ==============
 
 状态：定稿
 
-本目录与保护相关的条目按**\ 作用层**\分族。本文是索引与组合纪律，单项技术见各分篇（目录见 :ref:`techniques`）。
+本目录与编译期变换相关的条目按**\ 作用层**\分族。本文是索引与组合纪律，单项技术见各分篇（目录见 :ref:`techniques`）。
 
-威胁模型
-----------
+适配边界与暴露面
+------------------
 
-mj2x 的对手拿到的是受保护后的 JAR + native 库。他能做的四类事情，决定了每项技术到底在挡什么：
+mj2x 交付的产物是变换后的 JAR + native 库。拿到产物的人能做的几类观察，决定了每项变换到底作用于哪个面：
 
 .. list-table::
    :header-rows: 1
    :widths: auto
 
-   * - 攻击面
-     - 攻击者能拿到什么
-     - 挡它的技术
+   * - 观察面
+     - 观察者能拿到什么
+     - 作用于它的变换
    * - 静态反编译字节码
      - 剩余字节码的算法结构
      - 字节码侧的变换（本仓主线不在这：mj2x 是把语义迁走）
@@ -33,14 +33,14 @@ mj2x 的对手拿到的是受保护后的 JAR + native 库。他能做的四类�
      - POD 类降级为 C struct
    * - 动态观察
      - 调试器、JVMTI agent、JNI 表 hook、内存 dump
-     - 运行时保护检查点、safe-env、native 库加密、懒解密
+     - 运行时检查点、safe-env、native 库加密、懒解密
 
-**关键前提**\ ：mj2x 的主线不是把 Java 全量 AOT，而是把选定方法/类的语义迁到 native，减少字节码和 JNI 可还原锚点。所以保护强度的第一来源是**\ 迁移本身**\，变换是叠加在上面的第二层。没有迁移、只在字节码上做变换，不是 mj2x 的路线。
+**关键前提**\ ：mj2x 的主线不是把 Java 全量 AOT，而是把选定方法/类的语义迁到 native，减少字节码和 JNI 可还原锚点。所以还原难度的第一来源是**\ 迁移本身**\，变换是叠加在上面的第二层。没有迁移、只在字节码上做变换，不是 mj2x 的路线。
 
 技术族与一览
 --------------
 
-A. 数据流混淆（RegIR pass）：
+A. 数据流变换（RegIR pass）：
 
 .. list-table::
    :header-rows: 1
@@ -63,7 +63,7 @@ A. 数据流混淆（RegIR pass）：
      - ``--regc-hide-constants``
      - 关（不联动）
 
-B. 控制流混淆（RegIR pass）：
+B. 控制流变换（RegIR pass）：
 
 .. list-table::
    :header-rows: 1
@@ -82,7 +82,7 @@ B. 控制流混淆（RegIR pass）：
      - ``--regc-computed-jumps``
      - 关（不联动）
 
-C. 调用图混淆（RegIR pass → 发射端 → 运行时）：
+C. 调用图变换（RegIR pass → 发射端 → 运行时）：
 
 .. list-table::
    :header-rows: 1
@@ -124,7 +124,7 @@ D. 结构降级与边界消除：
      - ``--vmc4-super-ops`` / ``--vmc4-fragment``
      - 关（不联动）
 
-E. 运行时与产物保护：
+E. 运行时与产物侧变换：
 
 .. list-table::
    :header-rows: 1
@@ -134,11 +134,11 @@ E. 运行时与产物保护：
      - 分篇
      - 开关
      - 默认
-   * - safe-env（JNI 表保护）
+   * - safe-env（JNI 表快照恢复）
      - :ref:`jni-table-protection`
      - ``--regc-safe-env``
      - 关
-   * - 运行时反侦测检查点
+   * - 运行时检查点
      - :ref:`runtime-anti-debug`
      - ``--runtime-protection``
      - ``none``
@@ -158,7 +158,7 @@ E. 运行时与产物保护：
 
 #. **基础三项**\（MBA / opaque / CFF）由 ``--regc-obfuscate``\ 一次性开启。
 #. **增强项**\各自联动对应基础项：``--regc-mba-deep`` → MBA， ``--regc-opaque-zero`` → opaque，``--regc-cff-dead`` / ``--regc-cff-state-encrypt`` → CFF。
-#. **重型项不联动**\，必须显式给。理由是代价：每一项都换来了可见的运行时代价，属于要保护才付的档位：
+#. **重型项不联动**\，必须显式给。理由是代价：每一项都换来了可见的运行时代价，只在需要压低对应还原难度时才付：
 
    .. list-table::
       :header-rows: 1
@@ -177,7 +177,7 @@ E. 运行时与产物保护：
 
    ``--vmc4-super-ops``\ 与 ``--regc-pod-struct``\ 同样是显式开关，但它们的默认关理由不是代价而是**\ 覆盖面**\ ：前者在本样本净效果在噪声内、可融合模式少，后者降级条件极严、命中率低。
 
-#. **作用域是横切的**\ ：``--obf-scope-include/exclude``\ 决定上面这些 RegIR 变换作用于哪些类（见本文 §作用域），本身不是一项保护技术。
+#. **作用域是横切的**\ ：``--obf-scope-include/exclude``\ 决定上面这些 RegIR 变换作用于哪些类（见本文 §作用域），本身不是一项变换技术。
 
 组合纪律（顺序敏感）
 ----------------------
@@ -240,7 +240,7 @@ CFF 之前的 pass 生成的字面量（opaque 谓词的 ``1``\ 、state 码）�
      - ✅（三档）
      - ✅（三档，与 RegC 同一门控）
      - ❌
-   * - 运行时保护
+   * - 运行时检查点
      - ❌
      - ✅
      - ✅
@@ -258,12 +258,12 @@ CFF 之前的 pass 生成的字面量（opaque 谓词的 ``1``\ 、state 码）�
 
 native→native 直调在两个后端口径统一：同一档位、同一判定（``codegen::allowsDirectCall``\ ，两后端共用）。
 
-VMC4 不走 RegIR transform passes 是显式决定：VM 层已有自己的混淆面（opcode 随机化 / drift / 块乱序 / 指令级变换），再叠 RegIR 变换是重复投入。
+VMC4 不走 RegIR transform passes 是显式决定：VM 层已有自己的变换面（opcode 随机化 / drift / 块乱序 / 指令级变换），再叠 RegIR 变换是重复投入。
 
 作用域：全局 vs 类级
 ----------------------
 
-混淆开关原先是全局布尔，一开就作用于**\ 全部**\ 编译输入。真实工程通常只想保护少数核心类：性能、产物体积、可调试性都要求把作用域收窄。没有作用域，混淆难以在真实工程中启用。
+变换开关原先是全局布尔，一开就作用于**\ 全部**\ 编译输入。真实工程通常只想变换少数核心类：性能、产物体积、可调试性都要求把作用域收窄。没有作用域，变换难以在真实工程中启用。
 
 ``--obf-scope-include`` / ``--obf-scope-exclude``\（类级 glob）决定上面这些 RegIR 变换作用于哪些类。判定结果落到 ``CompilerClass::inObfuscationScope``\ ： pass 与 backend 只问这个类在不在作用域内，与 RegIR 完全解耦，RegC / LLVM 查同一标记，不必每个后端各实现一遍。模式语义复用 ``--native-include/exclude`` 现有的 ``classPassesFilter``\ （``*``\ 不跨段、``**``\ 跨段、exclude 优先），不新造匹配规则。
 
@@ -276,13 +276,13 @@ VMC4 不走 RegIR transform passes 是显式决定：VM 层已有自己的混淆
    * - 两者都为空
      - **零行为变化**\ （硬要求）
    * - 显式给 include
-     - **隐含开启混淆**，否则用户要开两个开关才能只混淆这几个类
+     - **隐含开启变换**，否则用户要开两个开关才能只变换这几个类
    * - 单独给 exclude
      - 不隐含开启：它只做收窄
    * - 作用域外的类
      - 仍编译成 native，只是跳过 RegIR 变换
 
-与 ``--native-include/exclude`` **正交**\ ：后者决定类进不进 native 编译集，本项决定编译出来要不要混淆。
+与 ``--native-include/exclude`` **正交**\ ：后者决定类进不进 native 编译集，本项决定编译出来要不要再做变换。
 
 实测（jvm-obf-tester，scope=``dev/aide/jvmobf/I18n``\ ）：
 
@@ -291,7 +291,7 @@ VMC4 不走 RegIR transform passes 是显式决定：VM 层已有自己的混淆
    :widths: auto
 
    * - 产物
-     - 与未混淆对照
+     - 与未变换对照
    * - ``--regc-obfuscate``\（全部）
      - 变
    * - ``--obf-scope-include .../I18n``
@@ -304,7 +304,7 @@ VMC4 不走 RegIR transform passes 是显式决定：VM 层已有自己的混淆
 
 每项技术分篇里都有代价一节，通用取舍原则四条：
 
-#. **默认全关**\ 。RegC 定位高性能 native 生成器，默认产物语义直译零混淆。
+#. **默认全关**\ 。RegC 定位高性能 native 生成器，默认产物语义直译零变换。
 #. **语义零变化**\ 是硬底线。任何变换都要有 exec 级 E2E 比对 JVM 基线。
 #. **可复现**\ 。同 seed + 同输入 → 同产物（除不掺 seed 的项，如立即数隐藏的 site，理由见分篇）。
-#. **不宣称强度**\ 。没有 mjdbg 攻击测试报告前，只说消除了哪个可还原锚点，不说提升了保护强度。
+#. **不宣称强度**\ 。没有 mjdbg 实测对比前，只说消除了哪个可还原锚点，不量化还原难度。

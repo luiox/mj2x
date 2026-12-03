@@ -5,7 +5,7 @@ mj2x 用户指南
 
 状态：定稿
 
-mj2x 把 Java 字节码（``.class`` / ``.jar``\ ）翻译为 C 源码，并将原方法标记为 ``native``\ 。本文讲怎么用；项目概览见仓库根 ``README.md``\ 。
+mj2x 把 Java 字节码（``.class`` / ``.jar``\ ）转译为 C 源码，并将原方法标记为 ``native``\ 。本文讲怎么用；项目概览见仓库根 ``README.md``\ 。
 
 .. _user-guide-build:
 
@@ -80,13 +80,13 @@ JAR + ``--compile``\ 的整体模式（改写全部类 + 编译 DLL 并内嵌 + 
    # StackC（默认，广覆盖正确性；cbackend 仍作为旧别名兼容）
    mj2x-cli -i Hello.class -o Hello_native.class --emit-c Hello.c --backend stackc
 
-   # RegC（保护导向，无栈）
+   # RegC（变换导向，无栈）
    mj2x-cli -i Hello.class -o Hello_native.class --emit-c Hello.c --backend regc
 
-3.4 只翻译带注解的方法
+3.4 只转译带注解的方法
 ~~~~~~~~~~~~~~~~~~~~~~
 
-默认情况下，mj2x 会翻译所有可支持的非抽象、非 native 方法。若只想让部分方法走 native，可使用项目提供的 ``mj2x.Native``\ 注解：
+默认情况下，mj2x 会转译所有可支持的非抽象、非 native 方法。若只想让部分方法走 native，可使用项目提供的 ``mj2x.Native``\ 注解：
 
 .. code-block:: java
 
@@ -94,7 +94,7 @@ JAR + ``--compile``\ 的整体模式（改写全部类 + 编译 DLL 并内嵌 + 
 
    public class Hello {
        @Native
-       public static int protectedAdd(int a, int b) {
+       public static int nativeAdd(int a, int b) {
            return a + b;
        }
 
@@ -118,7 +118,7 @@ JAR + ``--compile``\ 的整体模式（改写全部类 + 编译 DLL 并内嵌 + 
 
 - ``@mj2x.Native``\ 的 descriptor 是 ``Lmj2x/Native;``
 - 未加注解的方法保留原字节码
-- ``<init>`` / ``<clinit>``\ 不会被翻译
+- ``<init>`` / ``<clinit>``\ 不会被转译
 - ``mj2x.Native``\ 使用 ``RetentionPolicy.CLASS``\ ，运行时不依赖该注解类出现在应用 classpath
 
 3.4b 按类名选择：glob include/exclude
@@ -139,7 +139,7 @@ JAR + ``--compile``\ 的整体模式（改写全部类 + 编译 DLL 并内嵌 + 
 - ``--native-include`` / ``--native-exclude``\ 均可重复，单次取值内也支持逗号分隔
 - 过滤器只收窄**类集合**\ ，集合内的方法级选择（注解 / 前缀 / 默认全标记）照常生效
 - 被剔除的类原样保留在输出 JAR 里（不标记 native、不改写字节码），只是不生成对应 C 代码
-- 空片段（如 ``a,,b``\ 、纯空白）按 fail-closed 拒绝，防止笔误静默丢模式
+- 空片段（如 ``a,,b``\ 、纯空白）按 fail-closed 拒绝，避免笔误静默丢模式
 
 3.5 调试：查看中间表示
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -180,9 +180,9 @@ JAR + ``--compile``\ 的整体模式（改写全部类 + 编译 DLL 并内嵌 + 
    * - ``--intrinsic-src <file>``
      - 追加用户 intrinsic 实现源文件（可重复，与配置内 ``sources``\ 叠加）
    * - ``--backend <stackc|regc|llvm|vmc4>``
-     - 选择后端（默认 ``stackc``\ ；``cbackend`` / ``c``\ 是兼容旧脚本的别名）。 ``llvm``\ 转换标量计算/控制流 + 对象/数组/实例与外部调用/异常表/monitor/ldc （窄类型签名、引用类型与 JNI 边界均已支持；invokedynamic 运行时解析 / intrinsic 扩面 / 保护特性已接入，剩余面 fail-closed，见本文 §5.4）； ``vmc4``\ 为 VM 虚拟化后端（v2.2 可用版，保护导向）
+     - 选择后端（默认 ``stackc``\ ；``cbackend`` / ``c``\ 是兼容旧脚本的别名）。 ``llvm``\ 转换标量计算/控制流 + 对象/数组/实例与外部调用/异常表/monitor/ldc （窄类型签名、引用类型与 JNI 边界均已支持；invokedynamic 运行时解析 / intrinsic 扩面 / 检查点与变换已接入，剩余面 fail-closed，见本文 §5.4）； ``vmc4``\ 为 VM 虚拟化后端（v2.2 可用版，变换导向）
    * - ``--native-annotation <desc>``
-     - 只翻译带目标方法注解的方法，如 ``Lmj2x/Native;``
+     - 只转译带目标方法注解的方法，如 ``Lmj2x/Native;``
    * - ``--native-method-prefix <prefix>``
      - 只翻译 ``owner.name``\ 以指定前缀开头的方法（可重复；与 ``--native-annotation``\ 互斥）
    * - ``--native-include <glob>``
@@ -246,7 +246,7 @@ RegC：
    * - ``--regc-direct-calls <档>``
      - native-to-native 直接 C 调用的**档位**\ （默认 ``off``\ ）。直调不产生 JVM 栈帧，``Throwable.getStackTrace``\ 等语义失真，故按**栈失真范围**\ 分档： ``off``\ 只放行确定性分派的虚调用；``intra-class``\ 加同类内调用（含自递归）；``all``\ 放行全部确定性分派。原布尔开关语义等价于 ``all``\ 。
 
-       实测（jvm-obf-tester，7 次取中位数，合计）：``off`` 114.5ms → ``intra-class`` 108.6ms → ``all`` 99.6ms；``all``\ 档反超未混淆 JVM 基线（104.9ms）
+       实测（jvm-obf-tester，7 次取中位数，合计）：``off`` 114.5ms → ``intra-class`` 108.6ms → ``all`` 99.6ms；``all``\ 档反超纯 JVM 基线（104.9ms）
    * - ``--regc-safe-env``
      - 开启 safe-env：JNI 函数表快照 + 方法入口恢复，阻断 agent 的 JNI hook
    * - ``--regc-safe-env-debug``
@@ -254,11 +254,11 @@ RegC：
    * - ``--regc-comment-level <none|summary|detailed>``
      - 生成注释级别（默认 summary）
    * - ``--obf-scope-include <glob>`` / ``--obf-scope-exclude <glob>``
-     - **混淆作用域**\ （可重复、可逗号分隔）：按类级 glob 决定哪些类受 RegIR 变换影响。真实工程通常只想保护少数核心类，性能、产物体积、可调试性都要求收窄作用域。模式语义与 ``--native-include/exclude``\ 一致（``*`` 不跨段、``**``\ 跨段、exclude 优先）。
+     - **变换作用域**\ （可重复、可逗号分隔）：按类级 glob 决定哪些类受 RegIR 变换影响。真实工程通常只对少数核心类做变换，性能、产物体积、可调试性都要求收窄作用域。模式语义与 ``--native-include/exclude``\ 一致（``*`` 不跨段、``**``\ 跨段、exclude 优先）。
 
-       显式给 include 即隐含开启混淆，不必再开 ``--regc-obfuscate``\ ；单独给 exclude 不隐含开启（它只做收窄）。两者都为空时零行为变化
+       显式给 include 即隐含开启变换，不必再开 ``--regc-obfuscate``\ ；单独给 exclude 不隐含开启（它只做收窄）。两者都为空时零行为变化
    * - ``--regc-obfuscate``
-     - 开启基础混淆变换（MBA + opaque 谓词 + CFF 平坦化）。**默认全部关闭**\ ： RegC 定位高性能 native 生成器，默认产物语义直译零混淆
+     - 开启基础变换族（MBA + opaque 谓词 + CFF 平坦化）。**默认全部关闭**\ ： RegC 定位高性能 native 生成器，默认产物语义直译、无附加变换
    * - ``--regc-cff-dead <n>``
      - CFF 恒假死块注入密度（默认 0 关闭；N = 每 N 个 dispatcher 跳转插 1 死块；死块条件 ``(state*state+1)==0``\ 模 2³² 无解恒假、依赖运行时 state 不可被编译器证明，内容夹 ``mj2x_regc_barrier``\ 防 DCE）。隐含开启 CFF
    * - ``--regc-cff-state-encrypt``
@@ -268,13 +268,13 @@ RegC：
    * - ``--regc-opaque-zero``
      - opaque 恒真谓词变体（demorgan ``~(~x)==x`` / shift-pair / or-dec，零 UB 位运算恒等）。隐含开启 opaque
    * - ``--regc-hide-constants``
-     - 立即数隐藏：整型立即数 C 改写为 ``E ^ const_key(site)``\ （E 编译期物化、密钥运行时经独立 TU 派生，LTO 下不可折叠）。**不被 ``--regc-obfuscate`` 联动**，原因是每立即数多一次运行时调用，这是混淆家族里最重的一项（对标 jvmtp ``obfuscation.constants``\ ）
+     - 立即数隐藏：整型立即数 C 改写为 ``E ^ const_key(site)``\ （E 编译期物化、密钥运行时经独立 TU 派生，LTO 下不可折叠）。**不被 ``--regc-obfuscate`` 联动**，原因是每立即数多一次运行时调用，这是变换族里开销最重的一项（对标 jvmtp ``obfuscation.constants``\ ）
    * - ``--regc-indirect-calls``
      - 调用目标间接化：调用点改走 per-signature dispatcher，只带 ``（站点表, 组内索引）``\ ，目标身份（owner/name/desc 字符串）移出调用点，调用图收敛到单一 dispatcher 符号（对标 jvmtp ``obfuscation.calls.*``\ ）。**不被 ``--regc-obfuscate``\ 联动**，原因是每次调用多一层分派，热路径开销可观。只有通用 JNI 兜底路径会落到 dispatcher：自有 intrinsic（StringBuilder/String 等）、JDK 纯函数 intrinsic（如 ``Math.max``\ ）与同模块直调快路径各自保持原有形态
    * - ``--regc-computed-jumps``
      - computed jumps / 跳转目标间接化（**默认关**\ ）：switch 的 ``case key -> 目标块``\ 映射从代码挪到数据表（key 按站点密钥异或存放），分派改走运行时解析出的块索引，产物里不再有 ``case <字面量>: goto block_bX`` 这种直接可读的映射。
 
-       实测代价（jvm-obf-tester，5 次中位数）：ControlFlow probe 0.374ms → 0.477ms（+27%），合计 +8.9%。属混淆增益，按需开
+       实测代价（jvm-obf-tester，5 次中位数）：ControlFlow probe 0.374ms → 0.477ms（+27%），合计 +8.9%。收益是降低还原度，按需开
    * - ``--regc-pod-struct``
      - POD 类降级为 C struct（**默认关**\ ）：不逃逸的纯原生字段实例改为 C 结构体，字段访问零 JNI，字段名从产物里消失。降级后 Java 侧对象不存在，反射/序列化访问它会读到空壳，这是主要代价。
 
@@ -284,7 +284,7 @@ RegC：
    * - ``--dump-effective-config[=<file>]``
      - 回显四层合并后的最终配置（含每个键来自哪一层）。排查实际生效的配置用：59 个开关 + 联动规则，没有这个只能靠猜。与两个 ``--dump-config-*`` 互斥，都不要求 ``-i/-o``
    * - ``--regc-transform-seed <n>``
-     - 混淆变换种子（state 码/变体选择，默认 0；同 seed 同产物）。立即数隐藏的 site 为函数内局部计数器，不掺 seed（site 必物化在产物里，掺 seed 不增加分析者成本）
+     - 变换种子（state 码/变体选择，默认 0；同 seed 同产物）。立即数隐藏的 site 为函数内局部计数器，不掺 seed（site 必物化在产物里，掺 seed 不增加分析者成本）
 
 VMC4：
 
@@ -317,11 +317,11 @@ VMC4：
    * - ``--vmc4-super-ops``
      - super-operator 融合：相邻指令折叠成复合指令，``Binary(x, ±1)``\ 折成 SuperInc/SuperDec（去掉 rhs 操作数）；同一基本块内相邻的 ``t = a op1 b`` + ``dest = t op2 c``\ （t 仅此一处消费）折成一条 FusedBinary，中间值不再以独立寄存器存在。融合后 VM 指令与 JVM 字节码不再 1:1。与 ``--vmc4-fragment``\ 可组合
    * - ``--vmc4-fragment``
-     - 指令碎片化：每条计算指令（Binary/Unary/Compare/Convert）的寄存器操作数先经专用临时槽中转一次，一条指令拆成先 Copy 后原指令的多段，每段单独看是无意义的中间搬运。纯编码期变换（不新增 opcode）。**代价：指令数约 2~3 倍，解释执行开销同步上升**，面向高保护诉求按需开启。与 ``--vmc4-super-ops``\ 可组合
+     - 指令碎片化：每条计算指令（Binary/Unary/Compare/Convert）的寄存器操作数先经专用临时槽中转一次，一条指令拆成先 Copy 后原指令的多段，每段单独看是无意义的中间搬运。纯编码期变换（不新增 opcode）。**代价：指令数约 2~3 倍，解释执行开销同步上升**，面向还原度优先的场景按需开启。与 ``--vmc4-super-ops``\ 可组合
    * - ``--vmc4-regfile <n>``
      - 寄存器文件定长化：计算寄存器经线性扫描分配压入 n 槽定长池，死值槽位复用，寄存器号不再镜像 SSA value id；装不下的活值分到稳定溢出槽，以统一 slots 数组高位索引直接寻址，无搬运指令、零运行时开销。与 ``--vmc4-super-ops`` / ``--vmc4-fragment``\ 可组合（fragment 临时槽改占池顶，要求 n ≥ 参数数 + 3；n < 参数数 fail-closed）。默认 0 = 关（恒等映射）
    * - ``--vmc4-trace-surface <file>``
-     - 导出 VMC4 期望 trace 输出（mjdbg 攻击测试契约的实例描述清单）到文件；仅 ``--backend vmc4``\ 有效
+     - 导出 VMC4 期望 trace 输出（mjdbg trace 验证契约的实例描述清单）到文件；仅 ``--backend vmc4``\ 有效
 
 ``--vmc4-super-ops``\ 与 ``--vmc4-fragment``\ 两项指令级变换的机制、代价与绕过面见技术分篇 :doc:`/techniques/vm-super-ops`。
 
@@ -336,7 +336,7 @@ VMC4：
    * - ``--client-id <n>``
      - per-client 唯一派生（默认 0 = 不变，产物与历史逐字节一致；非 0 时所有后端 seed 经 ``splitmix64(baseSeed ^ clientId)``\ 派生，每个客户端得到唯一 ISA/变体/state 码产物；同 clientId 同 seed 同产物，可复现构建不受影响）。低成本差异化项：分发时为每个客户独立构建
    * - ``--runtime-protection <none|log|delay|fake|terminate>``
-     - 反侦测检查点注入（方法入口 ``mj2x_rt_checkpoint_run``\ ）
+     - 运行时检查点注入（方法入口 ``mj2x_rt_checkpoint_run``\ ）
    * - ``--runtime-protection-step <n>`` / ``--runtime-protection-delay <ms>``
      - 检查点步长/延迟参数
    * - ``--native-lib-key <hex>``
@@ -462,7 +462,7 @@ Zig 使用其 C frontend，不要求单独安装系统 GCC/Clang：
 - **常量**\ ：``ldc`` String（``NewStringUTF``\ ）/ Class（``FindClass``\ ）；
 - **intrinsic**\ ：``array.length`` / ``instanceof:<desc>`` / ``monitor.enter`` / ``monitor.exit``\ ；``java.lang.Math``\ 纯函数面（abs/min/max I/J/F/D、 sin/cos/tan/sqrt/floor/ceil/pow、round、random）直调 mj2x-rt runtime 符号；包装类 ``valueOf``/``xxxValue``\ 非逃逸切片（``%mj2x_int``\ 等单字段 shadow 结构）；``java.util.Random``\ 状态机切片（非逃逸 ``new Random(seed)`` + nextXxx）；``StringBuilder`` / ``StringBuffer``\ 状态机切片（init/append/ range·capacity/toString 直调 crt，toString 经 ``mj2x_string_builder_to_jstring``\ 返回真 jstring）。String 类方法面保持 JNI 分派，留待整类下沉。
 - **invokedynamic（运行时解析）**\ ：StringConcatFactory / LambdaMetafactory 站点由 pipeline 级预处理静态展开；残留自定义 bootstrap 站点以 ``indy:<idx>`` 发射为模块级全局 cache + 运行时 bootstrap 解析（``MethodHandles.lookup`` / ``MethodType`` / ``privateLookupIn``\ → bsm 调用 → ``CallSite.getTarget``\ → ``invokeWithArguments``\ ，参数装箱/返回拆箱，REF 结果直接透传）。与 RegC 对齐（RegC 的 emitIndyBootstrapFunction 提供同功能）。
-- **保护特性**\ ：``--runtime-protection``\ 每方法入口注入 ``mj2x_rt_checkpoint`` 检查点（crt ``mj2x_rt_protect.c``\ ）；``--regc-obfuscate``\ 及 MBA / opaque / CFF 变换选项支持 llvm（RegIR 级同源变换，mbaDeep Barrier 指令 LLVM 子集不支持时回退未变换形态并告警）。
+- **检查点与变换**\ ：``--runtime-protection``\ 每方法入口注入 ``mj2x_rt_checkpoint`` 检查点（crt ``mj2x_rt_protect.c``\ ）；``--regc-obfuscate``\ 及 MBA / opaque / CFF 变换选项支持 llvm（RegIR 级同源变换，mbaDeep Barrier 指令 LLVM 子集不支持时回退未变换形态并告警）。
 
 仍不支持（fail closed，保留原字节码）：``ldc`` MethodHandle（引用常量，行为与 RegC/StackC 一致）、``MethodType``\ 之外的引用常量、``jsr/ret``\ 等遗留指令。
 
@@ -518,12 +518,12 @@ Zig 使用其 C frontend，不要求单独安装系统 GCC/Clang：
 
    * - 场景
      - 推荐后端
-   * - 需要最大正确性覆盖、不关心抗分析
+   * - 需要最大正确性覆盖、不在意还原度
      - StackC
-   * - 保护导向，需要无栈输出抗反编译
+   * - 变换导向，需要无栈输出降低还原度
      - RegC
    * - 需要 VM 虚拟化 + 编译期/执行期随机化
-     - VMC4（保护导向，性能非关键）
+     - VMC4（变换导向，性能非关键）
    * - 需要除零 trap 符合 JVM 语义
      - RegC + C 运行时
    * - 代码大量使用 ``Math.*`` / ``Integer.parseInt`` / 包装类拆箱 / ``Random.next*``
@@ -547,7 +547,7 @@ RegC 会在生成 C 时识别部分 JDK 调用，把这些调用降到 native ru
 - 非逃逸包装类窄链路： ``Integer/Long/Short/Byte/Float/Double/Boolean/ Character.valueOf``后接对应 ``xxxValue``
 - 非逃逸 ``java.util.Random``\ ：``new Random(seed)``\ 后接 ``nextInt`` / ``nextInt(bound)`` / ``nextLong`` / ``nextBoolean`` / ``nextFloat`` / ``nextDouble``
 
-这些 intrinsic 是保护导向的窄场景优化，不是完整 JDK 对象模型。包装类或 ``Random``\ 对象一旦作为返回值、字段/数组元素、未知 Java 调用参数或跨复杂 CFG 边界逃逸，RegC 当前会 fail-closed，不会生成语义不可靠的 jobject。
+这些 intrinsic 是面向窄场景的直调优化，不是完整 JDK 对象模型。包装类或 ``Random``\ 对象一旦作为返回值、字段/数组元素、未知 Java 调用参数或跨复杂 CFG 边界逃逸，RegC 当前会 fail-closed，不会生成语义不可靠的 jobject。
 
 .. _user-guide-faq:
 

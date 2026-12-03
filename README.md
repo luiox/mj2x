@@ -1,33 +1,6 @@
 # mj2x：Bytecode to Native Compiler
 
-把 Java 字节码(`.class` / `.jar`)翻译为 C 源码,并将原方法标记为 `native`。通过 JNI 实现 Java 运行时互操作。定位为代码混淆 / 硬化工具链,自 morpher 字节码工具平台拆出的独立仓(拆仓来历见 [MIGRATION.md](MIGRATION.md))。
-
-参考项目:[masxinlingvonta](https://github.com/superblaabeere27/masxinlingvonta)(Java → LLVM IR,单后端)。
-
-## 后端
-
-| 后端 | 定位 | 输出风格 |
-|---|---|---|
-| **StackC** | 广覆盖正确性基线 | `union jvalue stack[]` + `sp` 操作(stack-style) |
-| **RegC** | 高性能 native 生成器（默认零混淆；`--regc-obfuscate` 显式开启混淆，`--regc-*` 增强档见 [doc/user-guide.rst](doc/user-guide.rst)） | 虚拟寄存器 + block label,无栈锚点(默认走 JNI 调用保 JVM 栈帧语义,`--regc-direct-calls` 可开启直调) |
-| **VMC4** | VM 虚拟化(保护导向,性能非关键) | 表驱动解释器,编译期随机化 + 执行期 dispatch drift(`--vmc4-drift`) |
-
-## 用户自定义 intrinsic（#818）
-
-三个后端（StackC / RegC / VMC4）都支持把任意 Java 静态调用点降级为对用户 native symbol 的直接调用（`--intrinsic-config <file>` + `--intrinsic-src <file>`）。配置格式、ABI 契约与示例见 [doc/user-intrinsic.rst](doc/user-intrinsic.rst)。
-
-## 模块组成
-
-- `mj2x-cli/`：命令行入口、参数解析、native 编译器调用(xmake / CMake / pipe)
-- `mj2x-core/src/mj2x/core/`：Pipeline / CompilerIndex
-- `mj2x-core/src/mj2x/io/`：InputLoader / OutputWriter(`.class` / `.jar`)
-- `mj2x-core/src/mj2x/frontend/`：MIR / Block / CodeConverter
-- `mj2x-core/src/mj2x/backend/`：StackCBackend / RegCBackend / Vmc4Backend / LlvmIrBackend(标量子集,默认开启;`with_mj2x_llvm=n` 可关闭)
-- `mj2x-core/src/mj2x/preprocessor/`：可插拔预处理器(LDC / invokedynamic / multianewarray / MarkAll / NativeAnnotation)
-- `mj2x-annotations/`：用户可引入的 `@mj2x.Native` 注解源码
-- `mj2x-rt/`：C 运行时(regc/vmc4 生成工程内嵌源,含 safe-env、rt_protect 反侦测)
-- `unittest/`：单元测试 + E2E(backend / cli / codegen / core)
-- `benchmark/`：性能基准(jvm-obf-tester 13-probe vs os30,JNIC 对比)
+把 Java 字节码(`.class` / `.jar`)按方法转译为 C 源码并编译为 native 库,原方法标记为 `native`,经 JNI 与 Java 运行时互操作。定位为半 AOT 编译器:被翻译的方法在构建期完成 native 化,其余代码保持 JVM 执行。
 
 ## 构建
 
@@ -36,12 +9,6 @@ xmake f --with_tests=y           # 开测试(gtest 经 xrepo 自动拉取)
 xmake build mj2x-cli             # CLI
 xmake build mj2x_unittest        # 单元测试
 ```
-
-外部库(liba / libjstr / libjbytecode / libjzip / libgarena / libjdk_finder)全部走 [luiox-repo](https://github.com/luiox/luiox-repo) 中心包仓直连包,首次配置自动克隆安装;仓内自带 `test_helper/` 与 `mtest_set/src/` 测试基建子集(来历见 [MIGRATION.md](MIGRATION.md))。
-
-需要 JDK(`JAVA_HOME` 含 `jni.h`)与 MSVC;E2E 另需 clang(PATH 探测)。
-
-**单后端构建**(issue #886):默认全后端;`xmake f --with_mj2x_backend=stackc|regc|vmc4|llvm` 只把所选后端编进可执行文件。被排除后端的源码不参与编译,CLI 对 `--backend <被排除>` 及被裁默认值 fail-closed(报可用清单),mj2x-rt 的嵌入源码按所选后端收缩(stackc-only 产物不含 regc CRT 等;llvm 仍保留 regc intrinsic registry 供 JDK intrinsic 直调)。需要全量 mj2x-core 的测试 target(`mj2x_unittest`/`mj2x_integration_test`) 在单后端构建下自动禁用,全量回归用默认配置跑。
 
 ## 运行
 
@@ -56,8 +23,7 @@ java -cp app_protected.jar app.Main
 # 测试
 xmake build mj2x_unittest && xmake run mj2x_unittest --gtest_brief=1
 
-# 界面语言:默认简体中文;--lang 或 MJ2X_LANG 切换(文案单源表
-# mj2x-cli/translations/*.lang,构建期嵌入二进制,见 libca i18n 模块 libca_i18n)
+# 界面语言:默认简体中文;--lang 或 MJ2X_LANG 切换
 mj2x-cli --lang en_US --help
 ```
 
@@ -65,37 +31,7 @@ mj2x-cli --lang en_US --help
 
 ## 文档
 
-设计规格层（rst，Sphinx 构建，引用面由 `doc/check_refs.py` 检查；分层规则见 [AGENTS.md](AGENTS.md) 文档规范一节）：
+设计规格层（rst，Sphinx 构建，引用面由 `doc/check_refs.py` 检查），入口见 [doc/index.rst](doc/index.rst)。
 
-### 使用
 
-- **[doc/user-guide.rst](doc/user-guide.rst)**：怎么用(命令、参数、示例、FAQ)
-- [doc/config-file.rst](doc/config-file.rst)：JSON 配置文件
-- [doc/compile-system.rst](doc/compile-system.rst)：编译系统(pipe / xmake / cmake)技术说明
 
-### 混淆与保护
-
-- **[doc/techniques.rst](doc/techniques.rst)**：技术一览（每项技术叫什么、防什么、机制、代价、开关、状态）
-  - [保护技术总览](doc/techniques/protection-overview.rst)：威胁模型、开关联动规则、pass 组合纪律、后端覆盖面
-- 产物 DLL 加壳（sepacker 扩展）需求文档在 morpher 主仓 `doc_ai/dll_packer_requirements.md`（跨仓,未随拆迁移）
-
-### 架构与设计
-
-- [doc/architecture.rst](doc/architecture.rst)：当前架构概览
-- [doc/user-intrinsic.rst](doc/user-intrinsic.rst)：用户自定义 intrinsic
-- [doc/roadmap.md](doc/roadmap.md)：v2.2 能力路线图与优先级
-
-### 后端
-
-- [doc/stackc-backend.rst](doc/stackc-backend.rst) / [doc/regc-backend.rst](doc/regc-backend.rst)：各后端支持矩阵
-
-### 测试与验证
-
-- [doc/regc-test-strategy.rst](doc/regc-test-strategy.rst)
-- [benchmark/README.md](benchmark/README.md)：基准脚本与结果
-
-### 仓库与协作
-
-- [AGENTS.md](AGENTS.md)：agent/开发者工作约定(命令、惯例、构建验证、文档规范)
-- [MIGRATION.md](MIGRATION.md)：拆仓来历、vendor 清单与待办
-- [dev_plan.md](dev_plan.md)：当前待办与计划

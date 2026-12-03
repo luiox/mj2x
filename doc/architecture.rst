@@ -11,7 +11,7 @@ mj2x 当前架构概览：管线结构、模块边界、后端分工与运行时
 
 -------
 
-mj2x moves selected Java method or class semantics into native code. It is not a general Java AOT compiler. The protection goal is to reduce bytecode recovery surface and JNI/native trace anchors, then validate that claim through mjdbg reports.
+mj2x is a method-level semi-AOT transpiler: it translates selected Java methods from bytecode to C source at build time, compiles the result into a native library, and marks the original methods ``native`` so they keep interoperating with the JVM through JNI. This is method-level AOT, not whole-program AOT: translated methods are nativized at build time, while the rest of the program keeps running on the JVM. The build-time transforms reduce bytecode recovery surface and JNI/native trace anchors, and mjdbg reports are used to observe that surface.
 
 The development loop is:
 
@@ -19,9 +19,9 @@ The development loop is:
 
    Java method/class
      -> mj2x native output
-     -> protected sample with expected trace surface
+     -> translated sample with expected trace surface
      -> mjdbg observation / weakness report
-     -> backend/runtime/intrinsic hardening
+     -> backend/runtime/intrinsic iteration
 
 .. _architecture-pipeline:
 
@@ -51,10 +51,10 @@ Current backends:
      - Broad correctness baseline
      - stack-style JNI C using ``union jvalue`` and ``sp``
    * - RegC
-     - Protection-oriented backend
+     - Transform-focused backend
      - register-style C without stack-machine anchors
    * - VMC4
-     - VM virtualization backend (protection-oriented)
+     - VM virtualization backend (transform-oriented)
      - table-driven interpreter with compile-time randomization + runtime dispatch drift
    * - LLVM
      - LLVM IR textual output backend (scalar subset plus objects/arrays/calls/ exceptions; enabled by default, ``with_mj2x_llvm=n`` disables)
@@ -106,7 +106,7 @@ SSA/RegIR/L4 are platform capabilities for stronger RegC output and future whole
    * - ``benchmark/``
      - perf harness (jvm-obf-tester probes vs os30/JNIC)
    * - ``test_resource/protected_samples/``
-     - samples for mjdbg attack/observation
+     - samples for mjdbg trace-surface observation
 
 .. _architecture-backends:
 
@@ -116,7 +116,7 @@ SSA/RegIR/L4 are platform capabilities for stronger RegC output and future whole
 StackC
 ^^^^^^
 
-StackC is the broad-coverage backend. It is expected to preserve behavior across many javac output shapes, including object/array/field/call/exception paths. It is not the main anti-decompilation protection backend because its emitted code still has stack-machine anchors.
+StackC is the broad-coverage backend. It is expected to preserve behavior across many javac output shapes, including object/array/field/call/exception paths. Its emitted code keeps stack-machine anchors, so the translated output exposes a wider bytecode recovery surface than the other backends.
 
 Use StackC for:
 
@@ -128,27 +128,27 @@ Use StackC for:
 RegC
 ^^^^
 
-RegC is the protection-oriented backend. Its output must not contain ``cstack``, ``stack[]``, ``union jvalue``, or ``sp--`` style anchors. Unsupported bytecode must fail closed with a clear reason rather than generating incorrect native code. The protection-oriented route is detailed in :doc:`regc-backend`.
+RegC is the transform-focused backend. Its output must not contain ``cstack``, ``stack[]``, ``union jvalue``, or ``sp--`` style anchors. Unsupported bytecode must fail closed with a clear reason rather than generating incorrect native code. The transform-oriented route is detailed in :doc:`regc-backend`.
 
 Use RegC for:
 
-- protected samples,
+- translated samples,
 - intrinsic experiments,
 - runtime ABI validation,
-- mjdbg attack/defense feedback.
+- mjdbg trace-surface feedback.
 
 VMC4
 ^^^^
 
 VMC4 is the VM virtualization backend. It encodes RegIR into a per-method VM bytecode stream (compile-time opcode randomization driven by seed, per-class/ method granularity) and generates a table-driven interpreter (4 dispatcher shapes: switch / funcptr / ifnest / state) with per-callsite JNI helpers. Runtime dispatch drift (``--vmc4-drift <0..4>`` + ``--vmc4-drift-period``) rotates semantic labels periodically at runtime without changing instruction semantics.
 
-Coverage (v2.2 available version): fields/arrays/allocation, calls (virtual/ special/static/interface), exception regions, intrinsics subset, String LDC, MULTIANEWARRAY, with real-jar conversion rate 100% (jvm-obf-tester). Performance is not a goal; protection-oriented.
+Coverage (v2.2 available version): fields/arrays/allocation, calls (virtual/ special/static/interface), exception regions, intrinsics subset, String LDC, MULTIANEWARRAY, with real-jar conversion rate 100% (jvm-obf-tester). Performance is not a goal; this backend is transform-oriented.
 
 Use VMC4 for:
 
-- VM-virtualized protected samples,
+- VM-virtualized translated samples,
 - drift-based runtime polymorphism,
-- mjdbg attack/defense feedback on interpreter surfaces.
+- mjdbg trace-surface feedback on interpreter surfaces.
 
 LLVM
 ^^^^
@@ -160,13 +160,13 @@ The LLVM backend emits textual LLVM IR (``--backend llvm --emit-llvm``) for the 
 5. Runtime
 ----------
 
-The runtime is split by distribution boundary. ``mj2x-rt`` is the sole distributable C99/JNI source pack for generated RegC projects; it owns the public helper ABI and must not depend on ``libca``. The former in-tree ``mj2x-runtime`` library was retired: its intrinsic surface lives on as ``mj2x-rt/src/regc/mj2x_regc_intrinsic.c``, and its protection probes were ported into ``mj2x-rt/src/common/mj2x_rt_protect.c``.
+The runtime is split by distribution boundary. ``mj2x-rt`` is the sole distributable C99/JNI source pack for generated RegC projects; it owns the public helper ABI and must not depend on ``libca``. The former in-tree ``mj2x-runtime`` library was retired: its intrinsic surface lives on as ``mj2x-rt/src/regc/mj2x_regc_intrinsic.c``, and its debugger/JVMTI presence-check probes were ported into ``mj2x-rt/src/common/mj2x_rt_protect.c``.
 
 Current/runtime domains:
 
 - CRT ABI helpers: div/rem/barrier, primitive compare/basic formatting, and exception/error routing.
 - Crypto/kernel/stringpool.
-- Antidebug and antijvmti checks.
+- Debugger / JVMTI agent presence checks and hit handling.
 - JDK intrinsic helpers: wrappers, Math, Random, parseInt.
 
 The runtime must remain testable as a standalone component. ABI-affecting changes require deterministic unit tests and platform/toolchain notes.
@@ -191,11 +191,11 @@ Escaping values, reflection, dynamic class loading, and unknown JDK calls must f
 7. Non-Goals
 ------------
 
-- Full Java AOT.
+- Whole-program Java AOT (mj2x is method-level).
 - Full JVM runtime or GC.
 - Reflection/native semantics for arbitrary libraries.
 - VMC4 as the default path.
-- Protection claims without mjdbg observation.
+- Recovery-surface claims without mjdbg observation.
 
 .. _architecture-validation:
 
@@ -214,4 +214,4 @@ Core validation:
    xmake run mj2x_unittest
    xmake run mj2x_rt_test
 
-Protected sample work must also state the expected mjdbg trace surface and record whether a weakness report was produced.
+Translated-sample work must also state the expected mjdbg trace surface and record whether a weakness report was produced.

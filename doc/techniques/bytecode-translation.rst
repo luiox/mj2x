@@ -15,7 +15,7 @@
 mj2x 的翻译链是两级：``frontend/code_converter.cpp``\ 先把字节码切成 L1 MIR 基本块（构建期维护 FrameState 模拟操作数栈，栈值不进产物）；随后 ``SSABuilder``\ 消栈构造 SSA（形态见 :ref:`ssa-construction`\ 本仓现状节）。
 
 - **invokedynamic**\ 在 pipeline 级预处理静态展开（StringConcatFactory / LambdaMetafactory）；残留自定义 bootstrap 站点走**\ 运行时 bootstrap 解析**\ （模块级 cache + bsm 调用，见 :doc:`/user-guide` §5.4）。
-- **异常表**\ 按 protected 区域进 MIR，异常边由异常区域记录承载（handler 入口接收异常值）。
+- **异常表**\ 按 try 区域进 MIR，异常边由异常区域记录承载（handler 入口接收异常值）。
 - **fail-closed 而非回退解释**\ ：无法安全翻译的构造保持原字节码、不生成 native 代码并给出明确原因，本仓没有回退到 JVM 解释执行的桩路线。
 
 问题
@@ -119,12 +119,12 @@ Switch
 异常处理
 ----------
 
-JVM 异常处理是翻译中最复杂的部分。异常表条目 {start, end, handler, type} 定义了 protected 区域。
+JVM 异常处理是翻译中最复杂的部分。异常表条目 {start, end, handler, type} 定义了 try 区域。
 
 异常边
 ~~~~~~~~
 
-CFG 中，异常表 protected 区域内的每条指令都可能通过异常边到达 handler。翻译时 try 块中的每条可能抛异常的调用/指令后都需要隐含的异常分支到 handler。
+CFG 中，异常表 try 区域内的每条指令都可能通过异常边到达 handler。翻译时 try 块中的每条可能抛异常的调用/指令后都需要隐含的异常分支到 handler。
 
 异常状态修复
 ~~~~~~~~~~~~~~

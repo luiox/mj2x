@@ -550,7 +550,7 @@ TEST(IOTest, CLoaderPostprocessorAddsSidecarClassForClassOutput)
 TEST(IOTest, CLoaderJavaReferenceStaysInSyncWithGenerator)
 {
     namespace fs = std::filesystem;
-    const fs::path source = fs::current_path() / "cloader" / "Loader.java";
+    const fs::path source = fs::current_path() / "test_resource" / "cloader" / "Loader.java";
     ASSERT_TRUE(fs::exists(source)) << source;
     std::ifstream in(source, std::ios::binary);
     ASSERT_TRUE(in.is_open());
@@ -572,7 +572,7 @@ TEST(IOTest, CLoaderJavaReferenceStaysInSyncWithGenerator)
 TEST(IOTest, NativeLoaderJavaReferenceStaysInSyncWithGenerator)
 {
     namespace fs = std::filesystem;
-    const fs::path source = fs::current_path() / "runtime" / "NativeLoader.java";
+    const fs::path source = fs::current_path() / "test_resource" / "runtime" / "NativeLoader.java";
     ASSERT_TRUE(fs::exists(source)) << source;
     std::ifstream in(source, std::ios::binary);
     ASSERT_TRUE(in.is_open());
